@@ -49,6 +49,7 @@ pipeline {
         HELM_VALUES_PATH = ".helm/values.yaml"
         VALUES_CP = "values.yml"
         NAMESPACE = "jenkins-dev"
+        ENV_PORT = 30181
       }
       steps {
         script {
@@ -58,7 +59,7 @@ pipeline {
             ls
             cat $KUBE_CONFIG > ~/.kube/config
             cp $HELM_VALUES_PATH $VALUES_CP
-            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace
+            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
           '''
         }
       }
