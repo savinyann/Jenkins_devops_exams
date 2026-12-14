@@ -1,0 +1,134 @@
+pipeline {
+  agent any
+  environment {
+    DOCKER_ID = "yann0789"
+    DOCKER_MOVIE_IMAGE="movie"
+    DOCKER_CAST_IMAGE="cast"
+    DOCKER_TAG = "v.${BUILD_ID}.0"
+    DOCKER_MOVIE_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:$env.DOCKER_TAG"
+    DOCKER_CAST_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:$env.DOCKER_TAG"
+    DOCKER_MOVIE_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:latest"
+    DOCKER_CAST_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:latest"
+  }
+  stages {
+    stage('docker build') {
+      steps {
+        script {
+          sh '''
+            docker rm -f jenkins
+            docker build -t $DOCKER_MOVIE_IMAGE_FULLNAME ./movie-service
+            docker build -t $DOCKER_CAST_IMAGE_FULLNAME ./cast-service
+            docker tag $DOCKER_MOVIE_IMAGE_FULLNAME $DOCKER_MOVIE_IMAGE_LATEST
+            docker tag $DOCKER_CAST_IMAGE_FULLNAME $DOCKER_CAST_IMAGE_LATEST
+          '''
+        }
+      }
+    }
+
+    stage('docker push') {
+      environment {
+        DOCKER_PASS = credentials('DOCKER_HUB_TOKEN')
+      }
+      steps {
+        script {
+          sh '''
+            echo $DOCKER_PASS
+            docker login -u $DOCKER_ID -p $DOCKER_PASS
+            docker push $DOCKER_MOVIE_IMAGE_FULLNAME
+            docker push $DOCKER_CAST_IMAGE_FULLNAME
+            docker push $DOCKER_MOVIE_IMAGE_LATEST
+            docker push $DOCKER_CAST_IMAGE_LATEST
+          '''
+        }
+      }
+    }
+
+    stage('dev env deployment') {
+      environment {
+        KUBE_CONFIG = credentials('kube_config')
+        HELM_VALUES_PATH = ".helm/values.yaml"
+        VALUES_CP = "values.yml"
+        NAMESPACE = "jenkins-dev"
+      }
+      steps {
+        script {
+          sh '''
+            rm -Rf ~/.kube
+            mkdir ~/.kube
+            ls
+            cat $KUBE_CONFIG > ~/.kube/config
+            cp $HELM_VALUES_PATH $VALUES_CP
+            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace
+          '''
+        }
+      }
+    }
+
+    // stage('staging env deployment') {
+    //   environment {
+    //     KUBE_CONFIG = credentials('kube_config')
+    //     HELM_VALUES_PATH = ".helm/values.yaml"
+    //     VALUES_CP = "values.yml"
+    //     NAMESPACE = "jenkins-staging"
+    //   }
+    //   steps {
+    //     script {
+    //       sh '''
+    //         rm -Rf ~/.kube
+    //         mkdir ~/.kube
+    //         ls
+    //         cat $KUBE_CONFIG > ~/.kube/config
+    //         cp $HELM_VALUES_PATH $VALUES_CP
+    //         sed -i "s+tag.*+tag: ${DOCKER_TAG}+g" $VALUES_CP
+    //         helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace
+    //       '''
+    //     }
+    //   }
+    // }
+
+    // stage('prod env deployment') {
+    //   environment {
+    //     KUBE_CONFIG = credentials('kube_config')
+    //     HELM_VALUES_PATH = ".helm/values.yaml"
+    //     VALUES_CP = "values.yml"
+    //     NAMESPACE = "jenkins-prod"
+    //   }
+    //   steps {
+    //     timeout(time: 15, unit: 'MINUTES') {
+    //       input message: 'Déployer en production ?', ok: 'Oui'
+    //     }
+    //     script {
+    //       sh '''
+    //         rm -Rf ~/.kube
+    //         mkdir ~/.kube
+    //         ls
+    //         cat $KUBE_CONFIG > ~/.kube/config
+    //         cp $HELM_VALUES_PATH *VALUES_CP
+    //         cat $VALUES_CP
+    //         sed -i "s+tag.*+tag: ${DOCKER_TAG}+g" $VALUES_CP
+    //         helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace
+    //       '''
+    //     }
+    //   }
+    // }
+  }
+  post {
+    failure {
+      emailext (
+        from: env.MAILING_SENDER,
+        to: env.MAILING_DEST,
+        subject: "${env.JOB_NAME} - Echec du build #${env.BUILD_ID}",
+        body: "Pour davantage d'informations concernant les raisons de l'echec, consultez les sorties de la console ${env.BUILD_URL}."
+      )
+    }
+    success {
+      emailext (
+        from: env.MAILING_SENDER,
+        to: env.MAILING_DEST,
+        subject: "${env.JOB_NAME} - Succès du build #${env.BUILD_ID}",
+        attachmentsPattern: 'env_var.txt',
+        body: "Aucune action attendue, c'était juste pour info."
+      )
+    }
+  }
+}
