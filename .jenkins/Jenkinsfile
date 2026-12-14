@@ -65,53 +65,76 @@ pipeline {
       }
     }
 
-    // stage('staging env deployment') {
-    //   environment {
-    //     KUBE_CONFIG = credentials('kube_config')
-    //     HELM_VALUES_PATH = ".helm/values.yaml"
-    //     VALUES_CP = "values.yml"
-    //     NAMESPACE = "jenkins-staging"
-    //   }
-    //   steps {
-    //     script {
-    //       sh '''
-    //         rm -Rf ~/.kube
-    //         mkdir ~/.kube
-    //         ls
-    //         cat $KUBE_CONFIG > ~/.kube/config
-    //         cp $HELM_VALUES_PATH $VALUES_CP
-    //         sed -i "s+tag.*+tag: ${DOCKER_TAG}+g" $VALUES_CP
-    //         helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace
-    //       '''
-    //     }
-    //   }
-    // }
+    stage('QA env deployment') {
+      environment {
+        KUBE_CONFIG = credentials('kube_config')
+        HELM_VALUES_PATH = ".helm/values.yaml"
+        VALUES_CP = "values.yml"
+        NAMESPACE = "jenkins-qa"
+        ENV_PORT = 30182
+      }
+      steps {
+        script {
+          sh '''
+            rm -Rf ~/.kube
+            mkdir ~/.kube
+            ls
+            cat $KUBE_CONFIG > ~/.kube/config
+            cp $HELM_VALUES_PATH $VALUES_CP
+            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
+          '''
+        }
+      }
+    }
 
-    // stage('prod env deployment') {
-    //   environment {
-    //     KUBE_CONFIG = credentials('kube_config')
-    //     HELM_VALUES_PATH = ".helm/values.yaml"
-    //     VALUES_CP = "values.yml"
-    //     NAMESPACE = "jenkins-prod"
-    //   }
-    //   steps {
-    //     timeout(time: 15, unit: 'MINUTES') {
-    //       input message: 'Déployer en production ?', ok: 'Oui'
-    //     }
-    //     script {
-    //       sh '''
-    //         rm -Rf ~/.kube
-    //         mkdir ~/.kube
-    //         ls
-    //         cat $KUBE_CONFIG > ~/.kube/config
-    //         cp $HELM_VALUES_PATH *VALUES_CP
-    //         cat $VALUES_CP
-    //         sed -i "s+tag.*+tag: ${DOCKER_TAG}+g" $VALUES_CP
-    //         helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace
-    //       '''
-    //     }
-    //   }
-    // }
+    stage('staging env deployment') {
+      environment {
+        KUBE_CONFIG = credentials('kube_config')
+        HELM_VALUES_PATH = ".helm/values.yaml"
+        VALUES_CP = "values.yml"
+        NAMESPACE = "jenkins-staging"
+        ENV_PORT = 30183
+      }
+      steps {
+        script {
+          sh '''
+            rm -Rf ~/.kube
+            mkdir ~/.kube
+            ls
+            cat $KUBE_CONFIG > ~/.kube/config
+            cp $HELM_VALUES_PATH $VALUES_CP
+            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
+          '''
+        }
+      }
+    }
+
+    stage('prod env deployment') {
+      environment {
+        KUBE_CONFIG = credentials('kube_config')
+        HELM_VALUES_PATH = ".helm/values.yaml"
+        VALUES_CP = "values.yml"
+        NAMESPACE = "jenkins-prod"
+        ENV_PORT = 30184
+      }
+      steps {
+        timeout(time: 15, unit: 'MINUTES') {
+          input message: 'Déployer en production ?', ok: 'Oui'
+        }
+        script {
+          sh '''
+            rm -Rf ~/.kube
+            mkdir ~/.kube
+            ls
+            cat $KUBE_CONFIG > ~/.kube/config
+            cp $HELM_VALUES_PATH *VALUES_CP
+            cat $VALUES_CP
+            sed -i "s+tag.*+tag: ${DOCKER_TAG}+g" $VALUES_CP
+            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
+          '''
+        }
+      }
+    }
   }
   post {
     failure {
