@@ -118,9 +118,8 @@ pipeline {
             mkdir ~/.kube
             ls
             cat $KUBE_CONFIG > ~/.kube/config
-            cp $HELM_VALUES_PATH *VALUES_CP
+            cp $HELM_VALUES_PATH $VALUES_CP
             cat $VALUES_CP
-            sed -i "s+tag.*+tag: ${DOCKER_TAG}+g" $VALUES_CP
             helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
           '''
         }
