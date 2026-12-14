@@ -1,17 +1,16 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ .Values.movie.service.name }}
+  name: {{ .Values.movie.app.name }}
   labels:
-    app: {{ .Values.movie.name }}
+    app: {{ .Values.movie.app.name }}
 spec:
-  type: {{ .Values.movie.service.type }}
+  type: ClusterIP
   selector:
-    app: {{ .Values.movie.server.name }}
+    app: {{ .Values.movie.app.name }}
   ports:
-    - name: {{ .Values.movie.port.name }}
-      port: {{ .Values.movie.service.port | int }}
-      targetPort: {{ .Values.movie.port.port | int }}
+    - port: {{ .Values.movie.app.servicePort | int }}
+      targetPort: {{ .Values.movie.app.containerPort | int }}
       protocol: TCP
 
 ---
@@ -23,13 +22,12 @@ metadata:
   labels:
     app: {{ .Values.movie.db.name }}
 spec:
-  type: {{ .Values.movie.db.port.type }}
+  type: ClusterIP
   selector:
     app: {{ .Values.movie.db.name }}
   ports:
-    - name: {{ .Values.movie.db.port.name }}
-      port: {{ .Values.movie.db.port.port | int }}
-      targetPort: {{ .Values.movie.db.port.port | int }}
+    - port: {{ .Values.movie.db.port | int }}
+      targetPort: {{ .Values.movie.db.port | int }}
       protocol: TCP
 
 ---
@@ -37,17 +35,16 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ .Values.cast.service.name }}
+  name: {{ .Values.cast.app.name }}
   labels:
-    app: {{ .Values.cast.name }}
+    app: {{ .Values.cast.app.name }}
 spec:
   type: ClusterIP
   selector:
-    app: {{ .Values.cast.server.name }}
+    app: {{ .Values.cast.app.name }}
   ports:
-  - name: {{ .Values.cast.port.name }}
-    port: {{ .Values.cast.service.port | int }}
-    targetPort: {{ .Values.cast.port.port | int }}
+  - port: {{ .Values.cast.app.servicePort | int }}
+    targetPort: {{ .Values.cast.app.containerPort | int }}
     protocol: TCP
 
 ---
@@ -59,13 +56,12 @@ metadata:
   labels:
     app: {{ .Values.cast.db.name }}
 spec:
-  type: {{ .Values.cast.db.port.type }}
+  type: ClusterIP
   selector:
     app: {{ .Values.cast.db.name }}
   ports:
-    - name: {{ .Values.cast.db.port.name }}
-      port: {{ .Values.cast.db.port.port | int }}
-      targetPort: {{ .Values.cast.db.port.port | int }}
+    - port: {{ .Values.cast.db.port | int }}
+      targetPort: {{ .Values.cast.db.port | int }}
       protocol: TCP
 
 ---
@@ -73,18 +69,17 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ .Values.gateway.service.name }}
+  name: {{ .Values.gateway.name }}
   labels:
     app: {{ .Values.gateway.name }}
 spec:
-  type: {{ .Values.gateway.service.type }}
+  type: NodePort
   selector:
     app: {{ .Values.gateway.name }}
   ports:
-  - name: {{ .Values.gateway.port.name }}
-    port: {{ .Values.gateway.service.port | int }}
-    targetPort: {{ .Values.gateway.port.port | int }}
-    nodePort: {{ .Values.gateway.service.nodeport | int }}
+  - port: {{ .Values.gateway.servicePort | int }}
+    targetPort: {{ .Values.gateway.containerPort | int }}
+    nodePort: {{ .Values.gateway.nodePort | int }}
     protocol: TCP
 
 ---

@@ -3,10 +3,12 @@ globals:
   restartPolicy: Always
 
 movie:
-  server:
+  app:
     name: movie
     image: yann0789/movie
     count: 1
+    containerPort: 8000
+    servicePort: 8001
   db:
     name: movie-db
     image: postgres
@@ -14,23 +16,15 @@ movie:
     dbname: movie_db_dev
     username: bW92aWVfZGJfdXNlcm5hbWU=
     password: bW92aWVfZGJfcGFzc3dvcmQ=
-    port:
-      type: ClusterIP
-      name: movie-db
-      port: 5432
-  port:
-    name: movie-port
-    port: 8000
-  service:
-    name: movie-service
-    type: ClusterIP
-    port: 8001
+    port: 5432
 
 cast:
-  server:
+  app:
     name: cast
     image: yann0789/cast
     count: 1
+    containerPort: 8000
+    servicePort: 8002
   db:
     name: cast-db
     image: postgres
@@ -38,31 +32,12 @@ cast:
     dbname: cast_db_dev
     username: Y2FzdF9kYl91c2VybmFtZQ==
     password: Y2FzdF9kYl9wYXNzd29yZA==
-    port:
-      type: ClusterIP
-      name: cast-db
-      port: 5432
-  port:
-    name: cast-port
-    port: 8000
-  service:
-    name: cast-service
-    type: ClusterIP
-    port: 8002
-
-db:
-  name: movie-db
-  image: postgres:12.1-alpine
+    port: 5432
 
 gateway:
   name: server-app
   image: nginx
   count: 1
-  port:
-    name: server-port
-    port: 80
-  service:
-    name: server-service
-    type: NodePort
-    port: 8080
-    nodeport: 30180
+  containerPort: 8080
+  servicePort: 8080
+  nodePort: 30180
