@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.movie.service.name }}
+  labels:
+    app: {{ .Values.movie.name }}
+spec:
+  type: {{ .Values.movie.service.type }}
+  selector:
+    app: {{ .Values.movie.server.name }}
+  ports:
+    - name: {{ .Values.movie.port.name }}
+      port: {{ .Values.movie.service.port | int }}
+      targetPort: {{ .Values.movie.port.port | int }}
+      protocol: TCP
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.movie.db.name }}
+  labels:
+    app: {{ .Values.movie.db.name }}
+spec:
+  type: {{ .Values.movie.db.port.type }}
+  selector:
+    app: {{ .Values.movie.db.name }}
+  ports:
+    - name: {{ .Values.movie.db.port.name }}
+      port: {{ .Values.movie.db.port.port | int }}
+      targetPort: {{ .Values.movie.db.port.port | int }}
+      protocol: TCP
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.cast.service.name }}
+  labels:
+    app: {{ .Values.cast.name }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.cast.server.name }}
+  ports:
+  - name: {{ .Values.cast.port.name }}
+    port: {{ .Values.cast.service.port | int }}
+    targetPort: {{ .Values.cast.port.port | int }}
+    protocol: TCP
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.cast.db.name }}
+  labels:
+    app: {{ .Values.cast.db.name }}
+spec:
+  type: {{ .Values.cast.db.port.type }}
+  selector:
+    app: {{ .Values.cast.db.name }}
+  ports:
+    - name: {{ .Values.cast.db.port.name }}
+      port: {{ .Values.cast.db.port.port | int }}
+      targetPort: {{ .Values.cast.db.port.port | int }}
+      protocol: TCP
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.gateway.service.name }}
+  labels:
+    app: {{ .Values.gateway.name }}
+spec:
+  type: {{ .Values.gateway.service.type }}
+  selector:
+    app: {{ .Values.gateway.name }}
+  ports:
+  - name: {{ .Values.gateway.port.name }}
+    port: {{ .Values.gateway.service.port | int }}
+    targetPort: {{ .Values.gateway.port.port | int }}
+    nodePort: {{ .Values.gateway.service.nodeport | int }}
+    protocol: TCP
+
+---
+

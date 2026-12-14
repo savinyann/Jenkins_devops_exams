@@ -1,0 +1,144 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: {{ .Values.movie.server.name }}
+  name: {{ .Values.movie.server.name }}
+spec:
+  replicas: {{ .Values.movie.server.count }}
+  selector:
+    matchLabels:
+      app: {{ .Values.movie.server.name }}
+  strategy: {}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.movie.server.name }}
+    spec:
+      restartPolicy: {{ .Values.globals.restartPolicy }}
+      containers:
+      - image: '{{ .Values.movie.server.image }}:{{ .Values.movie.server.version | default "latest" }}'
+        imagePullPolicy: {{ .Values.globals.imagePullPolicy }}
+        name: {{ .Values.movie.server.name }}
+        command: ['sh', '-c', 'uvicorn app.main:app --host 0.0.0.0 --port {{ .Values.movie.port.port }}' ]
+        env:
+          - name: DATABASE_URI
+            value: "postgresql://{{ .Values.movie.db.username | b64dec | urlquery }}:{{ .Values.movie.db.password | b64dec | urlquery }}@{{ .Values.movie.db.name }}/{{ .Values.movie.db.dbname }}"
+          - name: CAST_SERVICE_HOST
+            value: "http://{{ .Values.cast.server.name }}:8000/api/v1/casts"
+
+---
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  labels:
+    app: {{ .Values.movie.db.name }}
+  name: {{ .Values.movie.db.name }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.movie.db.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.movie.db.name }}
+    spec:
+      containers:
+      - image: '{{ .Values.movie.db.image }}:{{ .Values.movie.db.version | default "latest" }}'
+        name: {{ .Values.movie.db.name }}
+        env:
+          - name: POSTGRES_USER
+            value: {{ .Values.movie.db.username | b64dec }}
+          - name: POSTGRES_PASSWORD
+            value: {{ .Values.movie.db.password | b64dec }}
+          - name: POSTGRES_DB
+            value: {{ .Values.movie.db.dbname }}
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: {{ .Values.cast.server.name }}
+  name: {{ .Values.cast.server.name }}
+spec:
+  replicas: {{ .Values.cast.server.count }}
+  selector:
+    matchLabels:
+      app: {{ .Values.cast.server.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.cast.server.name }}
+    spec:
+      restartPolicy: {{ .Values.globals.restartPolicy }}
+      containers:
+      - image: '{{ .Values.cast.server.image }}:{{ .Values.cast.server.version | default "latest" }}'
+        imagePullPolicy: {{ .Values.globals.imagePullPolicy }}
+        name: {{ .Values.cast.server.name }}
+        command: ['sh', '-c', 'uvicorn app.main:app --host 0.0.0.0 --port {{ .Values.cast.port.port }}' ]
+        env:
+          - name: DATABASE_URI
+            value: "postgresql://{{ .Values.cast.db.username | b64dec | urlquery }}:{{ .Values.cast.db.password | b64dec | urlquery }}@{{ .Values.cast.db.name }}/{{ .Values.cast.db.dbname }}"
+
+---
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  labels:
+    app: {{ .Values.cast.db.name }}
+  name: {{ .Values.cast.db.name }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.cast.db.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.cast.db.name }}
+    spec:
+      containers:
+      - image: '{{ .Values.cast.db.image }}:{{ .Values.cast.db.version | default "latest" }}'
+        name: {{ .Values.cast.db.name }}
+        env:
+          - name: POSTGRES_USER
+            value: {{ .Values.cast.db.username | b64dec }}
+          - name: POSTGRES_PASSWORD
+            value: {{ .Values.cast.db.password | b64dec }}
+          - name: POSTGRES_DB
+            value: {{ .Values.cast.db.dbname }}
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: {{ .Values.gateway.name }}
+  name: {{ .Values.gateway.name }}
+spec:
+  replicas: {{ .Values.gateway.count }}
+  selector:
+    matchLabels:
+      app: {{ .Values.gateway.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.gateway.name }}
+    spec:
+      containers:
+      - image: '{{ .Values.gateway.image}}:{{ .Values.gateway.version | default "latest" }}'
+        name: {{ .Values.gateway.name }}
+        volumeMounts:
+          - name: nginx-config-volume
+            mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: nginx-config-volume
+          configMap:
+            name: nginx-conf
+            items:
+              - key: nginx_config.conf
+                path: default.conf

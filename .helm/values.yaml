@@ -1,0 +1,68 @@
+globals:
+  imagePullPolicy: IfNotPresent
+  restartPolicy: Always
+
+movie:
+  server:
+    name: movie
+    image: yann0789/movie
+    count: 1
+  db:
+    name: movie-db
+    image: postgres
+    version: 12.1-alpine
+    dbname: movie_db_dev
+    username: bW92aWVfZGJfdXNlcm5hbWU=
+    password: bW92aWVfZGJfcGFzc3dvcmQ=
+    port:
+      type: ClusterIP
+      name: movie-db
+      port: 5432
+  port:
+    name: movie-port
+    port: 8000
+  service:
+    name: movie-service
+    type: ClusterIP
+    port: 8001
+
+cast:
+  server:
+    name: cast
+    image: yann0789/cast
+    count: 1
+  db:
+    name: cast-db
+    image: postgres
+    version: 12.1-alpine
+    dbname: cast_db_dev
+    username: Y2FzdF9kYl91c2VybmFtZQ==
+    password: Y2FzdF9kYl9wYXNzd29yZA==
+    port:
+      type: ClusterIP
+      name: cast-db
+      port: 5432
+  port:
+    name: cast-port
+    port: 8000
+  service:
+    name: cast-service
+    type: ClusterIP
+    port: 8002
+
+db:
+  name: movie-db
+  image: postgres:12.1-alpine
+
+gateway:
+  name: server-app
+  image: nginx
+  count: 1
+  port:
+    name: server-port
+    port: 80
+  service:
+    name: server-service
+    type: NodePort
+    port: 8080
+    nodeport: 30180
