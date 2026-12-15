@@ -1,12 +1,28 @@
 def dockerBuilder(String image) {
-  def fullImageName = "${params.DOCKER_ID}/${image}:${env.DOCKER_TAG}"
+  def DOCKER_TAG = "v.${BUILD_ID}.0"
+  def fullImageName = "${params.DOCKER_ID}/${image}:${DOCKER_TAG}"
   def lastestImageName = "${params.DOCKER_ID}/${image}:latest"
+
+  sh """
+    docker build -t ${fullImageName} ${params["${image.toUpperCase()}_SERVICE_PATH"]} -q
+    docker tag ${fullImageName} ${lastestImageName}
+    docker push ${fullImageName} -q
+    docker push ${lastestImageName} -q
+  """
+}
+
+def deploy(env) {
+  withCredentials([file(credentialsId: 'kube_config', variable: 'KUBE_CONFIG')]) {
+    def NAMESPACE = "jenkins-${env}"
+    def PORT = params["${env}_PORT"]
     sh """
-      docker build -t ${fullImageName} ${params["${image.toUpperCase()}_SERVICE_PATH"]}
-      docker tag ${fullImageName} ${lastestImageName}
-      docker push ${fullImageName}
-      docker push ${lastestImageName}
+      rm -Rf ~/.kube
+      mkdir ~/.kube
+      cat \$KUBE_CONFIG > ~/.kube/config
+      cp ${params.HELM_VALUES_PATH} ${params.VALUES_CP}
+      helm upgrade --install app .helm --values ${params.VALUES_CP} --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$PORT
     """
+  }
 }
 
 pipeline {
@@ -20,10 +36,10 @@ pipeline {
     string(name: 'VALUES_CP', defaultValue: 'values.yml')
     string(name: 'MOVIE_SERVICE_PATH', defaultValue: './movie-service')
     string(name: 'CAST_SERVICE_PATH', defaultValue: './cast-service')
-  }
-  environment {
-    DOCKER_TAG = "v.${BUILD_ID}.0"
-    KUBE_CONFIG = credentials('kube_config')
+    string(name: 'DEV_PORT', defaultValue: '30181')
+    string(name: 'QA_PORT', defaultValue: '30182')
+    string(name: 'STAGING_PORT', defaultValue: '30183')
+    string(name: 'PROD_PORT', defaultValue: '30184')
   }
   stages {
     stage('docker build') {
@@ -32,11 +48,9 @@ pipeline {
       }
       steps {
         script {
-          echo "Environnement: ${env}"
-          echo "Paramètre: ${params}"
           sh """
             set +x
-            echo "\$DOCKER_PASS" | docker login -u ${params.DOCKER_ID} --password-stdin > /dev/null 2>&1
+            echo "\$DOCKER_PASS" | docker login -u ${params.DOCKER_ID} --password-stdin
           """
           dockerBuilder('cast')
           dockerBuilder('movie')
@@ -44,87 +58,21 @@ pipeline {
       }
     }
     
-    stage('dev env deployment') {
-      environment {
-        NAMESPACE = "jenkins-dev"
-        ENV_PORT = 30181
-      }
-      steps {
-        script {
-          sh """
-            rm -Rf ~/.kube
-            mkdir ~/.kube
-            ls
-            cat $KUBE_CONFIG > ~/.kube/config
-            cp ${params.HELM_VALUES_PATH} ${params.VALUES_CP}
-            helm upgrade --install app .helm --values ${params.VALUES_CP} --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
-          """
-        }
-      }
-    }
-
-    stage('QA env deployment') {
-      environment {
-        NAMESPACE = "jenkins-qa"
-        ENV_PORT = 30182
-      }
-      steps {
-        script {
-          sh '''
-            rm -Rf ~/.kube
-            mkdir ~/.kube
-            ls
-            cat $KUBE_CONFIG > ~/.kube/config
-            cp $HELM_VALUES_PATH $VALUES_CP
-            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
-          '''
-        }
-      }
-    }
-
-    stage('staging env deployment') {
-      environment {
-        NAMESPACE = "jenkins-staging"
-        ENV_PORT = 30183
-      }
-      steps {
-        script {
-          sh '''
-            rm -Rf ~/.kube
-            mkdir ~/.kube
-            ls
-            cat $KUBE_CONFIG > ~/.kube/config
-            cp $HELM_VALUES_PATH $VALUES_CP
-            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
-          '''
-        }
-      }
-    }
+    stage('dev env deployment') { steps { script { deploy('dev') } } }
+    stage('qa env deployment') { steps { script { deploy('qa') } } }
+    stage('staging env deployment') { steps { script { deploy('staging') } } }
 
     stage('prod env deployment') {
       when { expression { env.GIT_BRANCH == params.MAIN_BRANCH } }
-      environment {
-        NAMESPACE = "jenkins-prod"
-        ENV_PORT = 30184
-      }
       steps {
         timeout(time: 15, unit: 'MINUTES') {
           input message: 'Déployer en production ?', ok: 'Oui', cancel: 'Non'
         }
-        script {
-          sh '''
-            rm -Rf ~/.kube
-            mkdir ~/.kube
-            ls
-            cat $KUBE_CONFIG > ~/.kube/config
-            cp $HELM_VALUES_PATH $VALUES_CP
-            cat $VALUES_CP
-            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
-          '''
-        }
+        script { deploy('prod') }
       }
     }
   }
+
   post {
     failure {
       emailext (
