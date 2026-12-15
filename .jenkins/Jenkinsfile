@@ -17,7 +17,10 @@ pipeline {
     stage('docker build') {
       steps {
         script {
+          echo "Environnement: ${env}" 
+          echo "Paramètre: ${params}" 
           sh '''
+            env | sort
             docker rm -f jenkins
             docker build -t $DOCKER_MOVIE_IMAGE_FULLNAME ./movie-service
             docker build -t $DOCKER_CAST_IMAGE_FULLNAME ./cast-service
@@ -104,6 +107,7 @@ pipeline {
     }
 
     stage('prod env deployment') {
+      when { expression { env.GIT_BRANCH == params.MAIN_BRANCH } }
       environment {
         NAMESPACE = "jenkins-prod"
         ENV_PORT = 30184
