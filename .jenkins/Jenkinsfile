@@ -1,53 +1,86 @@
+def getFullImageName(String image) {
+  return "${params.DOCKER_ID}/${image}:${env.DOCKER_TAG}"
+}
+def getLatestImageName(String image) {
+  return "${params.DOCKER_ID}/${image}:latest"
+}
+
+def dockerBuilder(String image) {
+  def fullImageName = getFullImageName(image)
+  def lastestImageName = getLatestImageName(image)
+    sh """
+      docker build -t ${fullImageName} ${params["${image.toUpperCase()}_SERVICE_PATH"]}
+      docker tag ${fullImageName} ${lastestImageName}
+      docker push ${fullImageName}
+      docker push ${lastestImageName}
+    """
+}
+
 pipeline {
   agent any
+  parameters {
+    string(name: 'MAIN_BRANCH', defaultValue: 'origin/master')
+    string(name: 'DOCKER_ID', defaultValue: 'yann0789')
+    string(name: 'DOCKER_MOVIE_IMAGE', defaultValue: 'movie')
+    string(name: 'DOCKER_CAST_IMAGE', defaultValue: 'cast')
+    string(name: 'HELM_VALUES_PATH', defaultValue: '.helm/values.yaml')
+    string(name: 'VALUES_CP', defaultValue: 'values.yml')
+    string(name: 'MOVIE_SERVICE_PATH', defaultValue: './movie-service')
+    string(name: 'CAST_SERVICE_PATH', defaultValue: './cast-service')
+    // DOCKER_MOVIE_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:$env.DOCKER_TAG"
+    // DOCKER_CAST_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:$env.DOCKER_TAG"
+    // DOCKER_MOVIE_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:latest"
+    // DOCKER_CAST_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:latest"
+  }
   environment {
-    DOCKER_ID = "yann0789"
-    DOCKER_MOVIE_IMAGE="movie"
-    DOCKER_CAST_IMAGE="cast"
     DOCKER_TAG = "v.${BUILD_ID}.0"
-    DOCKER_MOVIE_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:$env.DOCKER_TAG"
-    DOCKER_CAST_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:$env.DOCKER_TAG"
-    DOCKER_MOVIE_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:latest"
-    DOCKER_CAST_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:latest"
     KUBE_CONFIG = credentials('kube_config')
-    HELM_VALUES_PATH = ".helm/values.yaml"
-    VALUES_CP = "values.yml"
   }
   stages {
     stage('docker build') {
-      steps {
-        script {
-          echo "Environnement: ${env}" 
-          echo "Paramètre: ${params}" 
-          sh '''
-            env | sort
-            docker rm -f jenkins
-            docker build -t $DOCKER_MOVIE_IMAGE_FULLNAME ./movie-service
-            docker build -t $DOCKER_CAST_IMAGE_FULLNAME ./cast-service
-            docker tag $DOCKER_MOVIE_IMAGE_FULLNAME $DOCKER_MOVIE_IMAGE_LATEST
-            docker tag $DOCKER_CAST_IMAGE_FULLNAME $DOCKER_CAST_IMAGE_LATEST
-          '''
-        }
-      }
-    }
-
-    stage('docker push') {
       environment {
         DOCKER_PASS = credentials('DOCKER_HUB_TOKEN')
       }
       steps {
         script {
-          sh '''
-            echo $DOCKER_PASS
-            docker login -u $DOCKER_ID -p $DOCKER_PASS
-            docker push $DOCKER_MOVIE_IMAGE_FULLNAME
-            docker push $DOCKER_CAST_IMAGE_FULLNAME
-            docker push $DOCKER_MOVIE_IMAGE_LATEST
-            docker push $DOCKER_CAST_IMAGE_LATEST
-          '''
+          echo "Environnement: ${env}"
+          echo "Paramètre: ${params}"
+          // sh "docker login -u ${params.DOCKER_ID} -p \$DOCKER_PASS > /dev/null 2>&1"
+          sh """
+            set +x
+            echo "\$DOCKER_PASS" | docker login -u ${params.DOCKER_ID} --password-stdin > /dev/null 2>&1
+          """
+          dockerBuilder('cast')
+          dockerBuilder('movie')
+
+          // sh '''
+          //   env | sort
+          //   docker build -t ${getFullImageName($params.DOCKER_MOVIE_IMAGE)} ./movie-service
+          //   docker build -t ${getFullImageName($params.DOCKER_CAST_IMAGE)} ./cast-service
+          //   docker tag ${getFullImageName($params.DOCKER_MOVIE_IMAGE)} ${getLatestImageName($params.DOCKER_MOVIE_IMAGE)}
+          //   docker tag ${getFullImageName($params.DOCKER_CAST_IMAGE)} ${getLatestImageName($params.DOCKER_CAST_IMAGE)}
+          // '''
         }
       }
     }
+
+    // stage('docker push') {
+    //   environment {
+    //     DOCKER_PASS = credentials('DOCKER_HUB_TOKEN')
+    //   }
+    //   steps {
+    //     script {
+    //       sh '''
+    //         echo $DOCKER_PASS
+    //         docker login -u $DOCKER_ID -p $DOCKER_PASS
+    //         docker push $DOCKER_MOVIE_IMAGE_FULLNAME
+    //         docker push $DOCKER_CAST_IMAGE_FULLNAME
+    //         docker push $DOCKER_MOVIE_IMAGE_LATEST
+    //         docker push $DOCKER_CAST_IMAGE_LATEST
+    //       '''
+    //     }
+    //   }
+    // }
     
     stage('dev env deployment') {
       environment {
@@ -56,14 +89,14 @@ pipeline {
       }
       steps {
         script {
-          sh '''
+          sh """
             rm -Rf ~/.kube
             mkdir ~/.kube
             ls
             cat $KUBE_CONFIG > ~/.kube/config
-            cp $HELM_VALUES_PATH $VALUES_CP
-            helm upgrade --install app .helm --values $VALUES_CP --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
-          '''
+            cp ${params.HELM_VALUES_PATH} ${params.VALUES_CP}
+            helm upgrade --install app .helm --values ${params.VALUES_CP} --namespace $NAMESPACE --create-namespace --set gateway.nodePort=$ENV_PORT
+          """
         }
       }
     }
