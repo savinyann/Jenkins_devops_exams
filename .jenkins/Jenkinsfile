@@ -1,13 +1,6 @@
-def getFullImageName(String image) {
-  return "${params.DOCKER_ID}/${image}:${env.DOCKER_TAG}"
-}
-def getLatestImageName(String image) {
-  return "${params.DOCKER_ID}/${image}:latest"
-}
-
 def dockerBuilder(String image) {
-  def fullImageName = getFullImageName(image)
-  def lastestImageName = getLatestImageName(image)
+  def fullImageName = "${params.DOCKER_ID}/${image}:${env.DOCKER_TAG}"
+  def lastestImageName = "${params.DOCKER_ID}/${image}:latest"
     sh """
       docker build -t ${fullImageName} ${params["${image.toUpperCase()}_SERVICE_PATH"]}
       docker tag ${fullImageName} ${lastestImageName}
@@ -27,10 +20,6 @@ pipeline {
     string(name: 'VALUES_CP', defaultValue: 'values.yml')
     string(name: 'MOVIE_SERVICE_PATH', defaultValue: './movie-service')
     string(name: 'CAST_SERVICE_PATH', defaultValue: './cast-service')
-    // DOCKER_MOVIE_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:$env.DOCKER_TAG"
-    // DOCKER_CAST_IMAGE_FULLNAME= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:$env.DOCKER_TAG"
-    // DOCKER_MOVIE_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_MOVIE_IMAGE:latest"
-    // DOCKER_CAST_IMAGE_LATEST= "$env.DOCKER_ID/$env.DOCKER_CAST_IMAGE:latest"
   }
   environment {
     DOCKER_TAG = "v.${BUILD_ID}.0"
@@ -45,42 +34,15 @@ pipeline {
         script {
           echo "Environnement: ${env}"
           echo "Paramètre: ${params}"
-          // sh "docker login -u ${params.DOCKER_ID} -p \$DOCKER_PASS > /dev/null 2>&1"
           sh """
             set +x
             echo "\$DOCKER_PASS" | docker login -u ${params.DOCKER_ID} --password-stdin > /dev/null 2>&1
           """
           dockerBuilder('cast')
           dockerBuilder('movie')
-
-          // sh '''
-          //   env | sort
-          //   docker build -t ${getFullImageName($params.DOCKER_MOVIE_IMAGE)} ./movie-service
-          //   docker build -t ${getFullImageName($params.DOCKER_CAST_IMAGE)} ./cast-service
-          //   docker tag ${getFullImageName($params.DOCKER_MOVIE_IMAGE)} ${getLatestImageName($params.DOCKER_MOVIE_IMAGE)}
-          //   docker tag ${getFullImageName($params.DOCKER_CAST_IMAGE)} ${getLatestImageName($params.DOCKER_CAST_IMAGE)}
-          // '''
         }
       }
     }
-
-    // stage('docker push') {
-    //   environment {
-    //     DOCKER_PASS = credentials('DOCKER_HUB_TOKEN')
-    //   }
-    //   steps {
-    //     script {
-    //       sh '''
-    //         echo $DOCKER_PASS
-    //         docker login -u $DOCKER_ID -p $DOCKER_PASS
-    //         docker push $DOCKER_MOVIE_IMAGE_FULLNAME
-    //         docker push $DOCKER_CAST_IMAGE_FULLNAME
-    //         docker push $DOCKER_MOVIE_IMAGE_LATEST
-    //         docker push $DOCKER_CAST_IMAGE_LATEST
-    //       '''
-    //     }
-    //   }
-    // }
     
     stage('dev env deployment') {
       environment {
